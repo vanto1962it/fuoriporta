@@ -14,7 +14,7 @@ Poi visita [http://localhost:8000](http://localhost:8000). In alternativa, usa u
 
 **Non aprire `index.html` con un doppio clic:** l'origine `file://` può impedire al browser di contattare i servizi delle mappe. Usa un indirizzo `http://` o `https://`.
 
-La ricerca di hotel, ristoranti e luoghi può richiedere fino a un minuto su rete mobile; lascia aperta la pagina. I risultati vengono mostrati appena arrivano, anche se il calcolo del percorso non è ancora finito.
+La ricerca di hotel, ristoranti e luoghi può richiedere fino a un minuto su rete mobile; lascia aperta la pagina. I risultati vengono mostrati appena arrivano, anche se il calcolo del percorso non è ancora finito. Se Overpass non risponde, Fuoriporta prova una ricerca alternativa per categoria con Nominatim, limitata a un riquadro attorno alla città; questi risultati possono essere meno completi e l'app lo segnala.
 
 ## Fonti e limiti
 

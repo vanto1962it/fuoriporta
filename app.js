@@ -193,6 +193,66 @@ async function getPlaces(location) {
   });
 }
 
+async function getNominatimPlaces(location) {
+  const latitudePadding = 8000 / 111320;
+  const longitudePadding = 8000 / (111320 * Math.max(Math.cos(location.lat * Math.PI / 180), 0.1));
+  const viewbox = [
+    location.lon - longitudePadding,
+    location.lat + latitudePadding,
+    location.lon + longitudePadding,
+    location.lat - latitudePadding
+  ].join(',');
+  const queries = [
+    `hotel in ${placeCity}`,
+    `restaurant in ${placeCity}`,
+    `attraction in ${placeCity}`
+  ];
+  const elements = [];
+  const failedQueries = [];
+
+  for (const query of queries) {
+    await sleep(1100);
+    try {
+      const url = new URL(NOMINATIM_URL);
+      url.searchParams.set('q', query);
+      url.searchParams.set('format', 'jsonv2');
+      url.searchParams.set('accept-language', 'it');
+      url.searchParams.set('addressdetails', '0');
+      url.searchParams.set('extratags', '1');
+      url.searchParams.set('limit', '20');
+      url.searchParams.set('viewbox', viewbox);
+      url.searchParams.set('bounded', '1');
+      const matches = await fetchJson(url, {}, `Nominatim per «${query}»`, 12000);
+      if (!Array.isArray(matches)) {
+        throw new Error('Nominatim ha restituito una risposta non valida.');
+      }
+      matches.forEach(match => {
+        const tags = { ...(match.extratags || {}) };
+        if (match.category === 'tourism' && !tags.tourism) tags.tourism = match.type;
+        if (match.category === 'amenity' && !tags.amenity) tags.amenity = match.type;
+        if (match.name && !tags.name) tags.name = match.name;
+        const lat = Number(match.lat);
+        const lon = Number(match.lon);
+        const id = Number(match.osm_id);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isInteger(id) && match.osm_type) {
+          elements.push({ type: match.osm_type, id, lat, lon, tags });
+        }
+      });
+    } catch (error) {
+      failedQueries.push(query);
+    }
+  }
+  if (!elements.length && failedQueries.length === queries.length) {
+    throw new Error('Nominatim non ha risposto per nessuna categoria.');
+  }
+  return {
+    elements,
+    warning: failedQueries.length
+      ? `La ricerca alternativa non ha restituito dati per: ${failedQueries.join(', ')}.`
+      : ''
+  };
+}
+
 function usableName(element) {
   return element.tags.name || element.tags['name:it'] || element.tags.brand || '';
 }
@@ -358,21 +418,26 @@ function addEmptyMessage(container, message) {
   container.append(empty);
 }
 
-function renderPlaces(elements, errorMessage) {
+function renderPlaces(elements, errorMessage, sourceNotice = '') {
   const hotels = getHotels(elements);
   const restaurants = getRestaurants(elements);
   const attractions = getAttractions(elements);
   const hotelContainer = document.querySelector('#hotels');
   const restaurantContainer = document.querySelector('#restaurants');
   const attractionContainer = document.querySelector('#attractions');
+  const placesNote = document.querySelector('#places-note');
+  placesNote.textContent = sourceNotice;
+  placesNote.hidden = !sourceNotice;
   hotelContainer.replaceChildren();
   restaurantContainer.replaceChildren();
   attractionContainer.replaceChildren();
   if (errorMessage) {
-    const message = `Ricerca temporaneamente non disponibile. ${errorMessage}`;
-    addEmptyMessage(hotelContainer, message);
-    addEmptyMessage(attractionContainer, message);
-    addEmptyMessage(restaurantContainer, message);
+    addEmptyMessage(hotelContainer, `Ricerca non disponibile. ${errorMessage}`);
+    appendExternalLink(hotelContainer, `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(`hotel 3 stelle ${placeCity}`)}`, 'Cerca hotel su Booking.com');
+    addEmptyMessage(restaurantContainer, `Ricerca non disponibile. ${errorMessage}`);
+    appendExternalLink(restaurantContainer, `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`ristoranti ${placeCity}`)}`, 'Cerca ristoranti su Google Maps');
+    addEmptyMessage(attractionContainer, `Ricerca non disponibile. ${errorMessage}`);
+    appendExternalLink(attractionContainer, `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`luoghi da visitare ${placeCity}`)}`, 'Cerca luoghi su Google Maps');
     document.querySelector('#restaurant-count').textContent = 'Ricerca non riuscita';
     return;
   }
@@ -389,6 +454,7 @@ function renderPlaces(elements, errorMessage) {
 
 function renderPlacesLoading() {
   const message = 'Sto caricando i risultati…';
+  document.querySelector('#places-note').hidden = true;
   ['#hotels', '#restaurants', '#attractions'].forEach(selector => {
     const container = document.querySelector(selector);
     container.replaceChildren();
@@ -645,11 +711,25 @@ form.addEventListener('submit', async event => {
     const placeLocation = isFlight ? locations[0] : isWeekend ? destination : locations[1];
     placeCity = placeLocation.label;
     const placesRequest = getPlaces(placeLocation).then(
-      elements => ({ elements, error: '' }),
-      error => ({
-        elements: [],
-        error: error instanceof Error ? error.message : 'Errore sconosciuto nella ricerca dei luoghi.'
-      })
+      elements => ({ elements, error: '', warning: '' }),
+      async overpassError => {
+        try {
+          const fallback = await getNominatimPlaces(placeLocation);
+          return {
+            elements: fallback.elements,
+            error: '',
+            warning: `Overpass non è disponibile; mostro una ricerca alternativa Nominatim nell'area della città. Verifica distanze e stelle prima di prenotare. ${fallback.warning}`
+          };
+        } catch (nominatimError) {
+          const overpassMessage = overpassError instanceof Error ? overpassError.message : 'Errore sconosciuto nel servizio Overpass.';
+          const fallbackMessage = nominatimError instanceof Error ? nominatimError.message : 'Errore sconosciuto nel servizio Nominatim.';
+          return {
+            elements: [],
+            error: `${overpassMessage} La ricerca alternativa non è riuscita: ${fallbackMessage}`,
+            warning: ''
+          };
+        }
+      }
     );
 
     document.querySelector('#trip-title').textContent = isFlight
@@ -686,15 +766,16 @@ form.addEventListener('submit', async event => {
     showStatus(isFlight
       ? 'Mappa pronta; carico i luoghi della città. Con rete mobile la ricerca può richiedere fino a un minuto…'
       : 'Mappa pronta; carico i luoghi e calcolo il percorso. Con rete mobile la ricerca può richiedere fino a un minuto…');
-    const placesDisplayRequest = placesRequest.then(({ elements, error }) => {
-      renderPlaces(elements, error);
+    const placesDisplayRequest = placesRequest.then(({ elements, error, warning }) => {
+      renderPlaces(elements, error, warning);
       if (isFlight) {
         drawMarkers([destination], elements);
       } else {
         drawMarkers(locations, elements);
-        if (!error) showStatus('Luoghi caricati; completo il calcolo del percorso…');
+        if (warning) showStatus(warning, true);
+        else if (!error) showStatus('Luoghi caricati; completo il calcolo del percorso…');
       }
-      return { error };
+      return { error, warning };
     });
 
     let routes = [];
@@ -712,10 +793,11 @@ form.addEventListener('submit', async event => {
       renderRoutes(routes, isWeekend);
       drawRoutes(routes, locations);
     }
-    const { error: placesError } = await placesDisplayRequest;
+    const { error: placesError, warning: placesWarning } = await placesDisplayRequest;
     const warnings = [];
     if (routeError) warnings.push(`Non ho potuto calcolare i percorsi: ${routeError}`);
     if (placesError) warnings.push(`La ricerca dei luoghi non è riuscita: ${placesError}`);
+    if (placesWarning) warnings.push(placesWarning);
     if (warnings.length) showStatus(`Ricerca completata con avvisi. ${warnings.join(' ')}`, true);
     else hideStatus();
     results.scrollIntoView({ behavior: 'smooth', block: 'start' });

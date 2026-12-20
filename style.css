@@ -161,6 +161,7 @@ h3 { margin: 0; font: 500 21px/1.25 'Playfair Display', Georgia, serif; letter-s
 .restaurant-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 22px; margin-top: 12px; }
 .restaurant-grid .place { min-width: 0; }
 .data-disclaimer { display: flex; gap: 9px; max-width: 800px; margin: 17px auto 0; color: #878e85; font-size: 9px; line-height: 1.75; }
+.places-note { max-width: 800px; margin: 12px auto 0; padding: 10px 12px; border-left: 2px solid #d08050; color: #96603e; background: #fbf5ee; font-size: 10px; line-height: 1.6; }
 .data-disclaimer span { color: #728c70; }
 footer { display: flex; align-items: center; gap: 9px; min-height: 74px; margin-top: 36px; border-top: 1px solid var(--line); color: #818980; font-size: 9px; }
 footer > span:first-child { color: var(--green); font: italic 19px 'Playfair Display', Georgia, serif; }
