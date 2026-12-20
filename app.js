@@ -182,7 +182,7 @@ async function getPlaces(location) {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
     body: `data=${encodeURIComponent(query)}`
-  }, 'OpenStreetMap per i luoghi della sosta', 25000);
+  }, 'OpenStreetMap per i luoghi della sosta', 60000);
   if (!data || !Array.isArray(data.elements)) {
     throw new Error('OpenStreetMap ha restituito una risposta non valida per i luoghi della sosta.');
   }
@@ -684,8 +684,18 @@ form.addEventListener('submit', async event => {
     }
     results.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showStatus(isFlight
-      ? 'Mappa pronta; carico i luoghi della città…'
-      : 'Mappa pronta; calcolo il percorso e carico i luoghi…');
+      ? 'Mappa pronta; carico i luoghi della città. Con rete mobile la ricerca può richiedere fino a un minuto…'
+      : 'Mappa pronta; carico i luoghi e calcolo il percorso. Con rete mobile la ricerca può richiedere fino a un minuto…');
+    const placesDisplayRequest = placesRequest.then(({ elements, error }) => {
+      renderPlaces(elements, error);
+      if (isFlight) {
+        drawMarkers([destination], elements);
+      } else {
+        drawMarkers(locations, elements);
+        if (!error) showStatus('Luoghi caricati; completo il calcolo del percorso…');
+      }
+      return { error };
+    });
 
     let routes = [];
     let routeError = '';
@@ -702,13 +712,7 @@ form.addEventListener('submit', async event => {
       renderRoutes(routes, isWeekend);
       drawRoutes(routes, locations);
     }
-    const { elements: places, error: placesError } = await placesRequest;
-    renderPlaces(places, placesError);
-    if (isFlight) {
-      drawMarkers([destination], places);
-    } else {
-      drawMarkers(locations, places);
-    }
+    const { error: placesError } = await placesDisplayRequest;
     const warnings = [];
     if (routeError) warnings.push(`Non ho potuto calcolare i percorsi: ${routeError}`);
     if (placesError) warnings.push(`La ricerca dei luoghi non è riuscita: ${placesError}`);

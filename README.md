@@ -14,6 +14,8 @@ Poi visita [http://localhost:8000](http://localhost:8000). In alternativa, usa u
 
 **Non aprire `index.html` con un doppio clic:** l'origine `file://` può impedire al browser di contattare i servizi delle mappe. Usa un indirizzo `http://` o `https://`.
 
+La ricerca di hotel, ristoranti e luoghi può richiedere fino a un minuto su rete mobile; lascia aperta la pagina. I risultati vengono mostrati appena arrivano, anche se il calcolo del percorso non è ancora finito.
+
 ## Fonti e limiti
 
 - **Ricerca delle località:** [Nominatim](https://nominatim.org/release-docs/latest/api/Search/), indice OpenStreetMap, con nomi preferibilmente in italiano. Le richieste consecutive sono distanziate per rispettare il limite d'uso pubblico di circa una richiesta al secondo. Nomi ambigui o località non indicizzate possono non essere trovati.
