@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183c33">
+  <meta name="description" content="Pianifica il tuo viaggio: itinerari, alloggi, luoghi da visitare e ristoranti.">
+  <title>Fuoriporta — pianifica il viaggio</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.de">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Fuoriporta, inizio">
+      <span class="brand-mark" aria-hidden="true">f.</span>
+      <span>fuoriporta<span class="brand-period">.</span></span>
+    </a>
+    <span class="top-note">IL TUO PROSSIMO VIAGGIO, CON CALMA</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> STRADE NUOVE, POSTI BUONI</p>
+        <h1>Il viaggio è<br>parte della <em>meta.</em></h1>
+        <p class="hero-text">In auto o in aereo, scegli la tua meta e scopri cosa c'è da vivere lungo la strada o in città.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="sun"></span>
+        <svg viewBox="0 0 520 230" role="presentation">
+          <path class="hill hill-back" d="M0 164 83 92l53 52 75-95 87 99 72-68 150 94v56H0z"/>
+          <path class="hill hill-front" d="m0 188 104-65 76 57 74-89 95 92 66-60 105 53v54H0z"/>
+          <path class="road" d="M120 226c23-50 67-73 113-64 39 8 34 39 66 40 22 1 36-14 40-34"/>
+          <path class="road-dash" d="M120 226c23-50 67-73 113-64 39 8 34 39 66 40 22 1 36-14 40-34"/>
+          <circle class="pin" cx="339" cy="166" r="7"/>
+        </svg>
+        <span class="art-caption">Prenditi la strada</span>
+      </div>
+    </section>
+
+    <section class="planner" aria-labelledby="planner-title">
+      <div class="planner-heading">
+        <div>
+          <p class="eyebrow">01 — IL TUO ITINERARIO</p>
+          <h2 id="planner-title">Dove vuoi andare?</h2>
+        </div>
+        <span class="no-account">NESSUN ACCOUNT, NESSUNA CHIAVE</span>
+      </div>
+      <form id="trip-form">
+        <fieldset class="travel-mode-selector">
+          <legend class="eyebrow">COME VIAGGI?</legend>
+          <div class="travel-mode-options">
+            <label class="travel-option">
+              <input type="radio" name="travel-mode" value="car" checked>
+              <span class="travel-option-card"><strong>Auto</strong><small>Con o senza sosta</small></span>
+            </label>
+            <label class="travel-option">
+              <input type="radio" name="travel-mode" value="flight">
+              <span class="travel-option-card"><strong>Aereo</strong><small>Solo città da visitare</small></span>
+            </label>
+          </div>
+        </fieldset>
+        <label id="weekend-option" class="mode-switch">
+          <input id="weekend-mode" type="checkbox">
+          <span class="mode-control" aria-hidden="true"></span>
+          <span class="mode-copy">
+            <strong>Weekend fuori porta</strong>
+            <small id="mode-help">Aggiungi una città intermedia da esplorare durante il viaggio.</small>
+          </span>
+        </label>
+        <div class="fields">
+          <label id="origin-field" class="field">
+            <span class="field-label"><span class="field-dot origin-dot"></span> PARTENZA</span>
+            <input id="origin" name="origin" autocomplete="street-address" placeholder="Es. Bologna" required>
+          </label>
+          <label id="stop-field" class="field">
+            <span class="field-label"><span class="field-dot stop-dot"></span> CITTÀ DI SOSTA</span>
+            <input id="stop" name="stop" autocomplete="street-address" placeholder="Es. Firenze" required>
+          </label>
+          <label id="destination-field" class="field">
+            <span class="field-label"><span class="field-dot destination-dot"></span><span id="destination-prompt">DESTINAZIONE</span></span>
+            <input id="destination" name="destination" autocomplete="street-address" placeholder="Es. Roma" required>
+          </label>
+          <button class="submit-button" type="submit"><span id="submit-label">Trova il mio viaggio</span><span aria-hidden="true">↗</span></button>
+        </div>
+        <p id="form-hint" class="form-hint">Inserisci partenza e destinazione, con o senza una città di sosta.</p>
+      </form>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite" hidden>
+      <span class="spinner" aria-hidden="true"></span><span id="status-message"></span>
+    </div>
+
+    <section id="results" class="results" hidden aria-label="Risultati del viaggio">
+      <div class="results-heading">
+        <div>
+          <p class="eyebrow">02 — SI VA</p>
+          <h2 id="trip-title">Il tuo viaggio</h2>
+          <p id="trip-subtitle" class="section-intro"></p>
+        </div>
+        <button id="new-search" class="text-button" type="button">Modifica ricerca <span aria-hidden="true">↗</span></button>
+      </div>
+      <p id="flight-note" class="flight-note" hidden>Modalità aereo: scegli solo la città da visitare. La ricerca di voli, aeroporti, orari e prezzi non è inclusa.</p>
+
+      <div id="route-layout" class="route-layout">
+        <div id="route-panel" class="route-panel panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">SCEGLI LA STRADA</p><h3>Le alternative</h3></div>
+            <span class="source-tag">AUTO · OSRM</span>
+          </div>
+          <div id="routes" class="route-list"></div>
+          <p id="route-note" class="data-note"></p>
+        </div>
+        <div class="map-panel panel">
+          <div id="map" aria-label="Mappa dell'itinerario o della città da visitare"></div>
+          <p id="map-notice" class="map-notice" role="status" aria-live="polite" hidden></p>
+          <p class="map-legend"><span aria-hidden="true">●</span> Luoghi da visitare evidenziati: tocca un segnaposto per aprire i dettagli e cercare un percorso.</p>
+          <p class="map-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · Tile <a href="https://www.openstreetmap.de/germanstyle/" target="_blank" rel="noreferrer">OpenStreetMap.de</a> · Mappa e percorsi indicativi</p>
+        </div>
+      </div>
+
+      <section class="stop-section" aria-labelledby="stop-heading">
+        <div class="stop-heading">
+          <div><p id="stop-eyebrow" class="eyebrow">03 — FERMATI A</p><h2 id="stop-heading">La sosta</h2></div>
+          <span id="stop-location" class="location-pill"></span>
+        </div>
+        <div class="discover-grid">
+          <article class="discover-card panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">RIPOSO MERITATO</p><h3>Hotel e B&amp;B</h3></div>
+              <span class="card-icon" aria-hidden="true">⌂</span>
+            </div>
+            <p class="card-description">Almeno 3 stelle dichiarate nei dati, con link per verificare e cercare disponibilità.</p>
+            <div id="hotels" class="place-list"></div>
+          </article>
+          <article class="discover-card panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">UNA PASSEGGIATA</p><h3>Da visitare</h3></div>
+              <span class="card-icon" aria-hidden="true">✳</span>
+            </div>
+            <p class="card-description">Apri una scheda verificabile, mostra il luogo sulla mappa o cerca le indicazioni.</p>
+            <div id="attractions" class="place-list"></div>
+          </article>
+        </div>
+        <article class="restaurant-card panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">A TAVOLA, SENZA FRETTA</p><h3>Una cosa buona da mangiare</h3></div>
+            <span class="restaurant-count" id="restaurant-count"></span>
+          </div>
+          <p class="card-description">Apri una ricerca per prenotare o contattare i ristoranti; sito e telefono compaiono se presenti nei dati.</p>
+          <div id="restaurants" class="restaurant-grid"></div>
+        </article>
+        <p class="data-disclaimer"><span aria-hidden="true">ⓘ</span> Informazioni da OpenStreetMap: copertura e dettagli variano da città a città. I link di hotel e ristoranti aprono servizi esterni per controllare disponibilità o contattare la struttura; non confermano prenotazioni. Stelle, prezzi, orari e recensioni non sono verificati: controlla i dettagli prima di prenotare.</p>
+      </section>
+    </section>
+    <footer><span>f.</span> Fatto per chi sceglie la strada lunga. <span class="footer-right">DATI APERTI · VIAGGIO LIBERO</span></footer>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
